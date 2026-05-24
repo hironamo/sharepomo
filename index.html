@@ -44,7 +44,7 @@
         #view-login { flex-direction: column; align-items: center; justify-content: center; }
         .auth-card { background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); padding: 30px; border-radius: 12px; text-align: center; width: 100%; max-width: 350px; border: 1px solid rgba(255,255,255,0.1);}
         .auth-input { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; border-radius: 6px; border: none;}
-        .auth-btn { width: 100%; padding: 12px; margin: 10px 0; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s;}
+        .auth-btn { width: 100%; padding: 12px; margin: 10px 0; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; line-height: 1.4;}
         .btn-google { background: white; color: #333; }
         .btn-email { background: var(--accent); color: black; }
 
@@ -95,7 +95,10 @@
         /* --- Settings & History --- */
         .settings-card { max-width: 500px; margin: 0 auto; background: rgba(0,0,0,0.6); padding: 30px; border-radius: 15px; width: 100%; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1);}
         .settings-group { margin-bottom: 20px; }
-        .settings-group label { display: block; margin-bottom: 8px; opacity: 0.8; font-size: 0.9rem;}
+        .settings-group label { display: block; margin-bottom: 8px; opacity: 0.8; font-size: 0.9rem; line-height: 1.5; }
+        #view-settings button, #view-settings label, #view-settings span, #view-settings p, #view-settings h2 {
+            line-height: 1.5;
+        }
         #calendar { max-width: 800px; margin: 0 auto; width: 100%; background: white; color: black; padding: 15px; border-radius: 10px;}
 
         /* --- Ranking Tabs --- */
