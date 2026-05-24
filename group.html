@@ -191,7 +191,8 @@
                         bgWork: userSettings.bgWork || '#0f172a',
                         bgBreak: userSettings.bgBreak || '#064e3b',
                         bgLong: userSettings.bgLong || '#1e3a8a',
-                        alarmUrl: userSettings.alarmUrl || null 
+                        alarmUrl: userSettings.alarmUrl || null,
+                        infiniteMode: !!userSettings.infiniteMode 
                     }
                 });
             }
@@ -325,7 +326,11 @@
         async function handleLeaderFinish(data) {
             const ref = doc(db, "rooms", currentRoomId);
             if(data.mode === 'work') {
-                if(data.sessions >= 4) {
+                const isInfiniteMode = !!(data.settings && data.settings.infiniteMode);
+                if (isInfiniteMode) {
+                    const nextSessions = data.sessions >= 4 ? 1 : data.sessions + 1;
+                    await updateDoc(ref, { mode: 'work', duration: 25*60, timeLeft: 25*60, sessions: nextSessions, status: 'running', startTime: serverTimestamp() });
+                } else if(data.sessions >= 4) {
                     await updateDoc(ref, { status: 'idle', timeLeft: 0 });
                     document.getElementById('long-break-modal').style.display = 'flex';
                 } else {
