@@ -121,7 +121,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc, deleteDoc, serverTimestamp, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc, deleteDoc, serverTimestamp, collection, addDoc, increment } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCZh4ME9QimEx62f7SLc4F3lyorTzml_hY",
@@ -142,8 +142,7 @@
         let isLeader = false;
         let localTimerId = null;
         let alarmAudio = new Audio();
-        let currentSessionStartTime = null;
-        let isProcessingFinish = false;
+        let lastCompletedWorkCount = null;
 
         // 【改善】アラーム音の事前アンロック（iOS対策）
         function unlockAudio() {
@@ -181,17 +180,19 @@
                 isLeader = true;
                 // index.htmlからリーダーの設定を反映させるために既存の設定を取得（もしあれば）
                 const userSnap = await getDoc(doc(db, "users", currentUser.uid));
-                const userSettings = userSnap.exists() ? userSnap.data().settings || {} : {};
+                const userSettings = userSnap.exists() ? userSnap.data() || {} : {};
 
                 await setDoc(doc(db, "rooms", code), {
                     leaderUid: currentUser.uid, status: 'idle', mode: 'work', sessions: 1,
                     timeLeft: 25 * 60, duration: 25 * 60, startTime: null,
+                    completedWorkCount: 0,
                     settings: { 
                         bgType: userSettings.bgType || 'color',
                         bgWork: userSettings.bgWork || '#0f172a',
                         bgBreak: userSettings.bgBreak || '#064e3b',
                         bgLong: userSettings.bgLong || '#1e3a8a',
-                        alarmUrl: userSettings.alarmUrl || null 
+                        alarmUrl: userSettings.alarmUrl || null,
+                        infiniteMode: !!userSettings.infiniteMode 
                     }
                 });
             }
@@ -232,20 +233,18 @@
         }
 
         async function handleSessionSync(data) {
-            const dbStartTime = data.startTime ? data.startTime.toDate().getTime() : null;
-            if (data.mode === 'work' && data.status === 'running') {
-                if (currentSessionStartTime !== dbStartTime) {
-                    currentSessionStartTime = dbStartTime;
-                    isProcessingFinish = false;
-                }
+            const completedCount = data.completedWorkCount || 0;
+            if (lastCompletedWorkCount === null) {
+                lastCompletedWorkCount = completedCount;
+                return;
             }
-            if (data.mode !== 'work' || data.status !== 'running') {
-                if (currentSessionStartTime && !isProcessingFinish) {
-                    isProcessingFinish = true;
+            if (completedCount > lastCompletedWorkCount) {
+                const addCount = completedCount - lastCompletedWorkCount;
+                for (let i = 0; i < addCount; i++) {
                     saveWorkRecord();
-                    currentSessionStartTime = null;
                 }
             }
+            lastCompletedWorkCount = completedCount;
         }
 
         async function saveWorkRecord() {
@@ -325,11 +324,15 @@
         async function handleLeaderFinish(data) {
             const ref = doc(db, "rooms", currentRoomId);
             if(data.mode === 'work') {
-                if(data.sessions >= 4) {
-                    await updateDoc(ref, { status: 'idle', timeLeft: 0 });
+                const isInfiniteMode = !!(data.settings && data.settings.infiniteMode);
+                if (isInfiniteMode) {
+                    const nextSessions = data.sessions >= 4 ? 1 : data.sessions + 1;
+                    await updateDoc(ref, { mode: 'work', duration: 25*60, timeLeft: 25*60, sessions: nextSessions, status: 'running', startTime: serverTimestamp(), completedWorkCount: increment(1) });
+                } else if(data.sessions >= 4) {
+                    await updateDoc(ref, { status: 'idle', timeLeft: 0, completedWorkCount: increment(1) });
                     document.getElementById('long-break-modal').style.display = 'flex';
                 } else {
-                    await updateDoc(ref, { mode: 'break', duration: 5*60, timeLeft: 5*60, status: 'running', startTime: serverTimestamp() });
+                    await updateDoc(ref, { mode: 'break', duration: 5*60, timeLeft: 5*60, status: 'running', startTime: serverTimestamp(), completedWorkCount: increment(1) });
                 }
             } else {
                 const nextS = data.mode === 'break' ? data.sessions + 1 : 1;
