@@ -1,127 +1,246 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>みんなでポモ - Focus Connect Pro</title>
-    <style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>みんなでポモ - Focus Connect Pro</title>
+<link rel="manifest" href="manifest.json">
+<style>
         :root {
             --bg-work: #0f172a; --bg-break: #064e3b; --bg-long: #1e3a8a;
-            --accent: #38bdf8; --text: #f8fafc; --nav-bg: rgba(0,0,0,0.8);
+            --accent: #38bdf8; --text: #f8fafc; --nav-bg: rgba(0,0,0,0.6);
         }
         body {
             margin: 0; display: flex; flex-direction: column; height: 100vh; 
             background-color: var(--bg-work); color: var(--text);
             font-family: -apple-system, sans-serif; transition: background-color 0.8s; 
-            overflow: hidden; background-size: cover; background-position: center; background-attachment: fixed;
-            background-repeat: no-repeat;
+            overflow-x: hidden;
+            background-size: cover; background-position: center; background-attachment: fixed; background-repeat: no-repeat;
         }
+        /* --- Navigation --- */
         nav {
             display: flex; justify-content: space-between; align-items: center;
             padding: 10px 20px; background: var(--nav-bg); backdrop-filter: blur(10px);
-            z-index: 1000; border-bottom: 1px solid rgba(255,255,255,0.1);
-            position: fixed; top: 0; left: 0; right: 0; height: 50px;
+            z-index: 100; border-bottom: 1px solid rgba(255,255,255,0.1);
         }
-        .view { 
-            display: flex; flex-direction: column; align-items: center; 
-            justify-content: flex-start; flex: 1; 
-            padding: 80px 20px 20px 20px;
-            text-align: center; overflow-y: auto; 
+        .nav-links button {
+            background: none; border: none; color: white; cursor: pointer;
+            margin-left: 15px; font-size: 0.9rem; opacity: 0.7; transition: 0.2s;
         }
-        .card { background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); padding: 30px; border-radius: 12px; width: 100%; max-width: 350px; border: 1px solid rgba(255,255,255,0.1); margin-top: 40px;}
-        input[type="number"] { width: 100%; padding: 12px; margin: 8px 0; border-radius: 6px; border: none; font-size: 1.1rem; text-align: center;}
-        .btn { width: 100%; padding: 12px; margin: 10px 0; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 1rem; transition: 0.2s;}
-        .btn-main { background: var(--accent); color: #000; }
-        .btn-main:disabled { background: #555; cursor: not-allowed; }
-        .btn-sub { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.3); }
-        
-        .room-badge { background: var(--accent); color: #000; padding: 6px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: bold; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);}
-        .status-label { letter-spacing: 0.3rem; opacity: 0.8; margin-bottom: 5px; text-transform: uppercase; font-size: 1.2rem; font-weight: bold;}
-        .timer-display { font-size: clamp(4.5rem, 18vw, 9rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin: 10px 0; }
-        
-        .progress-container { width: 90%; max-width: 450px; margin: 20px 0; }
-        input[type="range"] { width: 100%; cursor: pointer; accent-color: var(--accent); height: 8px; border-radius: 4px; }
+        .nav-links button:hover, .nav-links button.active { opacity: 1; color: var(--accent); font-weight: bold;}
+        .user-info { display: flex; align-items: center; gap: 10px; }
+        .user-icon { width: 32px; height: 32px; border-radius: 50%; background: #ccc; object-fit: cover;}
 
-        .dots-area { display: flex; gap: 15px; margin-bottom: 20px; }
-        .dot { width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,0.2); transition: 0.3s; cursor: pointer; }
+        /* --- Views --- */
+        .view { display: none; flex: 1; overflow-y: auto; padding: 20px; }
+        .view.active { display: flex; }
+
+        /* --- Login View --- */
+        #view-login { flex-direction: column; align-items: center; justify-content: center; }
+        .auth-card { background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); padding: 30px; border-radius: 12px; text-align: center; width: 100%; max-width: 350px; border: 1px solid rgba(255,255,255,0.1);}
+        .auth-input { width: 100%; padding: 12px; margin: 8px 0; box-sizing: border-box; border-radius: 6px; border: none;}
+        .auth-btn { width: 100%; padding: 12px; margin: 10px 0; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; line-height: 1.4;}
+        .btn-google { background: white; color: #333; }
+        .btn-email { background: var(--accent); color: black; }
+
+        /* --- Main View (Timer & Ranking) --- */
+        #view-main { flex-direction: row; padding: 0; position: relative;}
+        #timer-section { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative;}
+        
+        #ranking-section { width: 320px; background: rgba(0,0,0,0.3); border-left: 1px solid rgba(255,255,255,0.1); padding: 20px; display: flex; flex-direction: column; transition: 0.3s;}
+        #ranking-section.collapsed { display: none !important; }
+        
+        .ranking-toggle-btn {
+            position: absolute; top: 15px; right: 15px;
+            background: rgba(0,0,0,0.5); color: white; border: 1px solid rgba(255,255,255,0.2);
+            padding: 8px 15px; border-radius: 8px; cursor: pointer; backdrop-filter: blur(5px);
+            font-size: 0.9rem; z-index: 10; transition: 0.2s;
+        }
+        .ranking-toggle-btn:hover { background: var(--accent); color: black; font-weight: bold; }
+        
+        @media (max-width: 768px) { 
+            #view-main { flex-direction: column; } 
+            #ranking-section { width: auto; border-left: none; border-top: 1px solid rgba(255,255,255,0.1); } 
+            .ranking-toggle-btn { top: 10px; right: 10px; }
+        }
+
+        /* --- Timer UI --- */
+        #status-label { letter-spacing: 0.3rem; opacity: 0.8; margin-bottom: 20px; text-transform: uppercase; font-size: 1.5rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5); font-weight: bold;}
+        .session-dots { display: flex; gap: 15px; margin-bottom: 1rem; }
+        .dot-wrapper { position: relative; padding: 5px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .dot-wrapper::after { content: ""; position: absolute; top: -25px; bottom: -35px; left: -20px; right: -20px; z-index: 10; }
+        .dot { width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,0.2); transition: 0.3s; pointer-events: none; }
         .dot.active { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+        #timer { font-size: clamp(4rem, 18vw, 12rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin: 0; text-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        
+        .progress-container { width: 80%; max-width: 500px; margin: 2.5rem 0; }
+        input[type="range"] { width: 100%; -webkit-appearance: none; background: rgba(255,255,255,0.2); height: 8px; border-radius: 4px; outline: none; cursor: pointer; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; background: white; border-radius: 50%; cursor: pointer; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+        
+        .controls { display: flex; gap: 1.5rem; }
+        .main-btn { padding: 1rem 2.5rem; font-size: 1.2rem; border-radius: 50px; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); color: white; cursor: pointer; transition: 0.2s; font-weight: bold; }
+        #start-btn { background: var(--text); color: #000; min-width: 160px; }
 
-        .participants-section { width: 100%; max-width: 450px; margin-top: 30px; background: rgba(0,0,0,0.3); border-radius: 15px; padding: 15px; border: 1px solid rgba(255,255,255,0.1);}
-        .participants-list { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
-        .user-chip { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.1); padding: 6px 14px; border-radius: 25px; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.05); }
-        .user-chip img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #333; }
+        /* --- Modals --- */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); flex-direction: column; align-items: center; justify-content: center; z-index: 200; }
+        .modal-content { text-align: center; background: var(--bg-work); padding: 40px; border-radius: 20px; border: 1px solid var(--accent);}
+        .modal-btn { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 15px 30px; margin: 10px; border-radius: 10px; cursor: pointer; font-size: 1.2rem; font-weight: bold; transition:0.2s;}
+        .modal-btn:hover { background: var(--accent); color: black; }
 
-        .controls { display: flex; gap: 1rem; margin-top: 15px; }
-        .main-btn { padding: 0.8rem 2.2rem; font-size: 1.1rem; border-radius: 50px; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); color: white; cursor: pointer; font-weight: bold; }
-        .start-btn-style { background: var(--text); color: #000; min-width: 150px; }
+        /* --- Settings & History --- */
+        #view-settings { justify-content: center; align-items: flex-start; }
+        .settings-card { max-width: 500px; margin: 0 auto; background: rgba(0,0,0,0.6); padding: 30px; border-radius: 15px; width: 100%; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); align-self: flex-start; }
+        .settings-group { margin-bottom: 20px; }
+        .settings-group label { display: block; margin-bottom: 8px; opacity: 0.8; font-size: 0.9rem; line-height: 1.5; }
+        #view-settings button, #view-settings label, #view-settings span, #view-settings p, #view-settings h2 {
+            line-height: 1.5;
+        }
+        #calendar { max-width: 800px; margin: 0 auto; width: 100%; background: white; color: black; padding: 15px; border-radius: 10px;}
 
-        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.95); flex-direction: column; align-items: center; justify-content: center; z-index: 2000; }
-    </style>
+        /* --- Ranking Tabs --- */
+        .tab-container { display: flex; gap: 4px; background: rgba(255,255,255,0.1); padding: 5px; border-radius: 8px; margin-bottom: 15px; }
+        .tab-btn { flex: 1; border: none; background: none; color: white; padding: 8px 0; font-size: 0.9rem; cursor: pointer; border-radius: 6px; opacity: 0.5; transition: 0.2s;}
+        .tab-btn.active { background: var(--accent); color: #000; opacity: 1; font-weight: bold; }
+        .ranking-item { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .ranking-name { display: flex; align-items: center; gap: 10px;}
+        .ranking-icon { width: 28px; height: 28px; border-radius: 50%; object-fit: cover;}
+    
+        body { min-height:100dvh; height:auto; }
+        button:disabled { cursor:default; opacity:.45; }
+        button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+        nav { gap:12px; flex-wrap:wrap; }
+        .user-info { min-width:0; }
+        #nav-user-name { overflow:hidden; text-overflow:ellipsis; max-width:180px; white-space:nowrap; }
+        #setup-view { display:flex; align-items:center; justify-content:center; min-height:calc(100dvh - 92px); box-sizing:border-box; }
+        .auth-card { box-sizing:border-box; max-width:420px; }
+        #timer-view { flex-direction:row; padding:0; min-height:calc(100dvh - 65px); overflow:visible; }
+        #timer-section { min-height:580px; min-width:0; }
+        .dot-wrapper { background:none; border:0; color:inherit; }
+        .dot-wrapper::after { content:none; }
+        .dot { display:block; }
+        .session-dots { align-items:center; }
+        #ranking-section { box-sizing:content-box; flex-shrink:0; gap:20px; }
+        .panel-heading { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--accent); padding-bottom:12px; }
+        .panel-heading h2 { font-size:1.1rem; margin:0; }
+        .room-code { font-size:2rem; letter-spacing:.3em; font-variant-numeric:tabular-nums; }
+        .panel-actions { display:flex; gap:8px; }
+        .panel-actions button { flex:1; border:1px solid rgba(255,255,255,.25); border-radius:8px; padding:10px 8px; background:rgba(255,255,255,.1); color:white; cursor:pointer; }
+        .participants-list { display:flex; flex-direction:column; gap:10px; }
+        .user-chip { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 0; border-bottom:1px solid rgba(255,255,255,.1); }
+        .user-chip img { width:28px; height:28px; border-radius:50%; object-fit:cover; }
+        .user-chip span { overflow-wrap:anywhere; }
+        .hint { line-height:1.6; opacity:.75; font-size:.9rem; }
+        #member-notice { margin:18px 16px 0; text-align:center; }
+        .message { min-height:1.5em; line-height:1.5; font-size:.9rem; color:var(--accent); }
+        #room-message { margin:0 20px; text-align:center; }
+        #group-mode-label { margin:0; }
+        .modal-content { max-width:calc(100vw - 32px); box-sizing:border-box; }
+        .break-options { display:flex; justify-content:center; flex-wrap:wrap; }
+        #copy-fallback { box-sizing:border-box; width:100%; padding:10px; }
+        @media (max-width:768px) {
+            nav { padding:10px 16px; }
+            .nav-links { display:flex; flex-wrap:wrap; gap:12px; }
+            .nav-links button { margin:0; padding:6px 0; }
+            #timer-view { flex-direction:column; }
+            #timer-section { min-height:510px; padding:36px 0; box-sizing:border-box; }
+            #ranking-section { width:auto; }
+            .main-btn { padding:1rem 1.5rem; }
+            #start-btn { min-width:140px; }
+            .controls { gap:1rem; }
+            .modal-content { padding:24px 16px; }
+            .modal-btn { padding:12px 20px; margin:6px; }
+        }
+</style>
 </head>
 <body>
 
     <nav>
-        <div style="font-weight: bold; font-size: 1.1rem;">Group Timer</div>
-        <button onclick="leaveRoom()" style="background:none; border:none; color:white; cursor:pointer; opacity:0.8;">ルーム退出</button>
+        <div class="user-info">
+            <img id="nav-user-icon" class="user-icon" alt="" src="https://www.gstatic.com/images/branding/product/1x/avatar_circle_blue_512dp.png">
+            <span id="nav-user-name">読み込み中...</span>
+        </div>
+        <div class="nav-links">
+            <button onclick="leaveRoom()">Timer</button>
+            <button class="active" aria-current="page" onclick="showRoomPanel()">みんなでポモ</button>
+            <button onclick="leaveRoom()" id="leave-btn" hidden>ルーム退出</button>
+        </div>
     </nav>
 
-    <div id="setup-view" class="view">
-        <div class="card">
-            <h2 style="margin-top:0;">みんなでポモ</h2>
-            <button class="btn btn-main" id="btn-create" onclick="showInput('open')" disabled>読み込み中...</button>
-            <button class="btn btn-sub" id="btn-join" onclick="showInput('join')" disabled>読み込み中...</button>
-            <div id="input-area" style="display:none; margin-top:20px;">
-                <input type="number" id="room-code" placeholder="3桁の合言葉" maxlength="3">
-                <button id="action-btn" class="btn btn-main" onclick="processRoom()"></button>
+    <main id="setup-view" class="view">
+        <div class="auth-card">
+            <h1 style="margin-top:0;font-size:1.5rem;">みんなでポモ</h1>
+            <p class="hint">いつものタイマーを、みんなで一緒に。<br>部屋を作るか、3桁の合言葉で参加してください。</p>
+            <button class="auth-btn btn-email" id="btn-create" onclick="showInput('open')" disabled>読み込み中...</button>
+            <button class="auth-btn" id="btn-join" onclick="showInput('join')" disabled>読み込み中...</button>
+            <form id="input-area" style="display:none;margin-top:20px;" onsubmit="event.preventDefault();processRoom()">
+                <label for="room-code">3桁の合言葉</label>
+                <input type="text" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" id="room-code" class="auth-input" placeholder="例：012" autocomplete="off" required>
+                <button id="action-btn" type="submit" class="auth-btn btn-email"></button>
+            </form>
+            <p id="setup-message" class="message" role="status" aria-live="polite"></p>
+        </div>
+    </main>
+
+    <main id="timer-view" class="view" style="display:none;">
+        <section id="timer-section" aria-label="共同タイマー">
+            <button onclick="toggleParticipants()" class="ranking-toggle-btn" id="show-ranking-btn" style="display:none;">参加者</button>
+            <div id="status-label">READY</div>
+            <div class="session-dots" id="dots-area" aria-label="セット数">
+                <button class="dot-wrapper" onclick="groupAction('setSet',1)" aria-label="1セット目"><span class="dot active"></span></button>
+                <button class="dot-wrapper" onclick="groupAction('setSet',2)" aria-label="2セット目"><span class="dot"></span></button>
+                <button class="dot-wrapper" onclick="groupAction('setSet',3)" aria-label="3セット目"><span class="dot"></span></button>
+                <button class="dot-wrapper" onclick="groupAction('setSet',4)" aria-label="4セット目"><span class="dot"></span></button>
+            </div>
+            <div id="timer">25:00</div>
+            <div class="progress-container">
+                <input type="range" id="seek-bar" value="0" step="1" aria-label="タイマーの経過時間" onchange="handleSeek(this.value)">
+            </div>
+            <div class="controls" id="leader-controls">
+                <button class="main-btn" id="reset-btn" onclick="groupAction('reset')" disabled>Reset</button>
+                <button class="main-btn" id="start-btn" onclick="groupAction('toggle')" disabled>START</button>
+            </div>
+            <p id="member-notice" class="hint">リーダーが操作します。全員のタイマーは自動で同期されます。</p>
+            <p id="room-message" class="message" role="status" aria-live="polite"></p>
+        </section>
+
+        <aside id="ranking-section" aria-label="ルームと参加者">
+            <div class="panel-heading">
+                <h2>みんなでポモ</h2>
+                <button onclick="toggleParticipants()" aria-label="参加者パネルを閉じる" style="background:none;border:none;color:white;cursor:pointer;font-size:1.2rem;">✕</button>
+            </div>
+            <div>
+                <div class="hint">合言葉</div>
+                <div class="room-code"><span id="display-code"></span> <span id="leader-tag" style="font-size:1rem;letter-spacing:0;"></span></div>
+            </div>
+            <div class="panel-actions">
+                <button onclick="copyRoom(false)">合言葉をコピー</button>
+                <button onclick="copyRoom(true)">招待リンク</button>
+            </div>
+            <input id="copy-fallback" aria-label="コピーする内容" readonly hidden>
+            <p id="copy-message" class="message" role="status" aria-live="polite"></p>
+            <p id="group-mode-label" class="hint"></p>
+            <div>
+                <h3 style="font-size:1rem;">参加者 <span id="participant-count">0</span>人</h3>
+                <div id="participants-list" class="participants-list"></div>
+            </div>
+        </aside>
+    </main>
+
+    <div id="long-break-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="break-title">
+        <div class="modal-content">
+            <h2 id="break-title">Long Break ☕</h2>
+            <p>4セット完了！休憩時間を選んでください。</p>
+            <div class="break-options">
+                <button class="modal-btn" onclick="groupAction('longBreak',15)">15分</button>
+                <button class="modal-btn" onclick="groupAction('longBreak',30)">30分</button>
+                <button class="modal-btn" onclick="groupAction('longBreak',60)">60分</button>
             </div>
         </div>
     </div>
-
-    <div id="timer-view" class="view" style="display:none;">
-        <div class="room-badge">合言葉: <span id="display-code"></span> <span id="leader-tag"></span></div>
-        <div class="status-label" id="status-label">READY</div>
-        
-        <div class="dots-area" id="dots-area">
-            <div class="dot active" onclick="groupAction('setSet', 1)"></div>
-            <div class="dot" onclick="groupAction('setSet', 2)"></div>
-            <div class="dot" onclick="groupAction('setSet', 3)"></div>
-            <div class="dot" onclick="groupAction('setSet', 4)"></div>
-        </div>
-
-        <div class="timer-display" id="timer-display">25:00</div>
-        
-        <div class="progress-container">
-            <input type="range" id="seek-bar" value="0" step="1" oninput="handleSeek(this.value)">
-        </div>
-
-        <div class="controls" id="leader-controls" style="display:none;">
-            <button class="main-btn" onclick="groupAction('reset')">リセット</button>
-            <button class="main-btn start-btn-style" id="start-btn" onclick="groupAction('toggle')">START</button>
-        </div>
-        <div id="member-notice" style="margin-top:10px; opacity:0.6; font-size:0.85rem;">リーダーが開始するのを待っています...</div>
-
-        <div class="participants-section">
-            <div style="font-size: 0.75rem; opacity: 0.5; margin-bottom: 10px; text-align: left;">参加中のメンバー</div>
-            <div id="participants-list" class="participants-list"></div>
-        </div>
-    </div>
-
-    <div id="long-break-modal" class="modal">
-        <div style="text-align: center; background: #1e3a8a; padding: 40px; border-radius: 20px; border: 1px solid var(--accent);">
-            <h2>☕ 4セット完了！</h2>
-            <p>長い休憩の時間を選んでください（リーダー専用）</p>
-            <div style="display:flex; gap:10px;">
-                <button class="btn btn-main" onclick="groupAction('longBreak', 15)">15分</button>
-                <button class="btn btn-main" onclick="groupAction('longBreak', 30)">30分</button>
-                <button class="btn btn-main" onclick="groupAction('longBreak', 60)">60分</button>
-            </div>
-        </div>
-    </div>
-
-    <script type="module">
+<script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc, deleteDoc, serverTimestamp, collection, addDoc, increment } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc, deleteDoc, serverTimestamp, collection, addDoc, increment, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCZh4ME9QimEx62f7SLc4F3lyorTzml_hY",
@@ -143,6 +262,51 @@
         let localTimerId = null;
         let alarmAudio = new Audio();
         let lastCompletedWorkCount = null;
+        let roomUnsubscribers = [];
+        let latestRoomData = null;
+        let operationBusy = false;
+        let finishPending = false;
+        const avatar = 'https://www.gstatic.com/images/branding/product/1x/avatar_circle_blue_512dp.png';
+        function message(text, setup = false) {
+            document.getElementById(setup ? 'setup-message' : 'room-message').textContent = text;
+        }
+        function roomKey() { return 'sharepomo.room.' + currentUser.uid; }
+        function rememberRoom() {
+            try { sessionStorage.setItem(roomKey(), currentRoomId); } catch {}
+        }
+        function updateControls(data) {
+            const waitingForTimestamp = data.status === 'running' && !data.startTime;
+            const canControl = isLeader && !operationBusy && !waitingForTimestamp;
+            document.getElementById('reset-btn').disabled = !canControl;
+            document.getElementById('start-btn').disabled = !canControl ||
+                (data.mode === 'work' && data.sessions >= 4 && data.timeLeft === 0 && data.status !== 'running');
+            document.getElementById('seek-bar').disabled = !canControl;
+            document.querySelectorAll('.dot-wrapper').forEach(button => button.disabled = !canControl || data.status === 'running');
+        }
+        window.toggleParticipants = () => {
+            const collapsed = document.getElementById('ranking-section').classList.toggle('collapsed');
+            document.getElementById('show-ranking-btn').style.display = collapsed ? 'block' : 'none';
+        };
+        window.showRoomPanel = () => {
+            if (!currentRoomId) return;
+            document.getElementById('ranking-section').classList.remove('collapsed');
+            document.getElementById('show-ranking-btn').style.display = 'none';
+        };
+        window.copyRoom = async (invite) => {
+            if (!currentRoomId) return;
+            const url = new URL('group.html', location.href);
+            url.searchParams.set('room', currentRoomId);
+            const text = invite ? url.href : currentRoomId;
+            const fallback = document.getElementById('copy-fallback');
+            try {
+                await navigator.clipboard.writeText(text);
+                fallback.hidden = true;
+                document.getElementById('copy-message').textContent = invite ? '招待リンクをコピーしました' : '合言葉をコピーしました';
+            } catch {
+                fallback.value = text; fallback.hidden = false; fallback.focus(); fallback.select();
+                document.getElementById('copy-message').textContent = '表示した内容をコピーしてください';
+            }
+        };
 
         // 【改善】アラーム音の事前アンロック（iOS対策）
         function unlockAudio() {
@@ -152,84 +316,137 @@
         onAuthStateChanged(auth, async (user) => {
             if (!user) { location.href = 'index.html'; return; }
             currentUser = user;
-            const userSnap = await getDoc(doc(db, "users", user.uid));
-            if(userSnap.exists()) {
-                const data = userSnap.data();
-                userData.displayName = data.displayName || user.displayName || "ゲスト";
-                userData.photoURL = data.photoURL || user.photoURL || "";
+            try {
+                const snap = await getDoc(doc(db, 'users', user.uid));
+                const data = snap.exists() ? snap.data() : {};
+                userData.displayName = data.displayName || user.displayName || 'ゲスト';
+                userData.photoURL = data.photoURL || user.photoURL || '';
+                document.getElementById('nav-user-name').textContent = userData.displayName;
+                document.getElementById('nav-user-icon').src = safePhoto(userData.photoURL);
+                document.getElementById('btn-create').disabled = false;
+                document.getElementById('btn-create').textContent = '新しく部屋を作る';
+                document.getElementById('btn-join').disabled = false;
+                document.getElementById('btn-join').textContent = '部屋に入る';
+                const inviteCode = new URL(location.href).searchParams.get('room');
+                if (inviteCode && /^[0-9]{3}$/.test(inviteCode)) {
+                    showInput('join');
+                    document.getElementById('room-code').value = inviteCode;
+                    message('招待された部屋に参加できます。', true);
+                    return;
+                }
+                let saved;
+                try { saved = sessionStorage.getItem(roomKey()); } catch {}
+                if (saved && /^[0-9]{3}$/.test(saved)) {
+                    const room = await getDoc(doc(db, 'rooms', saved));
+                    const member = await getDoc(doc(db, 'rooms/' + saved + '/participants', user.uid));
+                    if (room.exists() && member.exists()) {
+                        currentRoomId = saved;
+                        isLeader = room.data().leaderUid === user.uid;
+                        startSync();
+                    } else { try { sessionStorage.removeItem(roomKey()); } catch {} }
+                }
+            } catch (error) {
+                console.error(error);
+                message('読み込みに失敗しました。接続を確認して再読み込みしてください。', true);
             }
-            document.querySelectorAll('#btn-create, #btn-join').forEach(b => {
-                b.disabled = false;
-                b.innerText = b.id === 'btn-create' ? "新しく部屋を作る" : "既存の部屋に入る";
-            });
         });
+        function safePhoto(value) {
+            try { const url = new URL(value); if (url.protocol === 'https:') return url.href; } catch {}
+            return avatar;
+        }
 
         window.showInput = (mode) => {
             document.getElementById('input-area').style.display = 'block';
             document.getElementById('action-btn').innerText = mode === 'open' ? '作成して入室' : 'この合言葉で入室';
             window.currentMode = mode;
-            unlockAudio(); // 入力エリア表示のタイミングで音声をアンロック
+            message('', true);
+            document.getElementById('room-code').focus();
+            unlockAudio();
         };
 
         window.processRoom = async () => {
-            const code = document.getElementById('room-code').value;
-            if(code.length !== 3) return alert("3桁の数字を入力してください");
-            currentRoomId = code;
-
-            if(window.currentMode === 'open') {
-                isLeader = true;
-                // index.htmlからリーダーの設定を反映させるために既存の設定を取得（もしあれば）
-                const userSnap = await getDoc(doc(db, "users", currentUser.uid));
-                const userSettings = userSnap.exists() ? userSnap.data() || {} : {};
-
-                await setDoc(doc(db, "rooms", code), {
-                    leaderUid: currentUser.uid, status: 'idle', mode: 'work', sessions: 1,
-                    timeLeft: 25 * 60, duration: 25 * 60, startTime: null,
-                    completedWorkCount: 0,
-                    settings: { 
-                        bgType: userSettings.bgType || 'color',
-                        bgWork: userSettings.bgWork || '#0f172a',
-                        bgBreak: userSettings.bgBreak || '#064e3b',
-                        bgLong: userSettings.bgLong || '#1e3a8a',
-                        alarmUrl: userSettings.alarmUrl || null,
-                        infiniteMode: !!userSettings.infiniteMode 
-                    }
+            if (!currentUser || operationBusy) return;
+            const code = document.getElementById('room-code').value.trim();
+            if (!/^[0-9]{3}$/.test(code)) { message('合言葉は半角数字3桁で入力してください。', true); return; }
+            operationBusy = true;
+            ['btn-create','btn-join','action-btn'].forEach(id => document.getElementById(id).disabled = true);
+            message('接続中...', true);
+            try {
+                const roomRef = doc(db, 'rooms', code);
+                if (window.currentMode === 'open') {
+                    const userSnap = await getDoc(doc(db, 'users', currentUser.uid));
+                    const settings = userSnap.exists() ? userSnap.data() : {};
+                    await runTransaction(db, async transaction => {
+                        const existing = await transaction.get(roomRef);
+                        if (existing.exists()) throw new Error('ROOM_EXISTS');
+                        transaction.set(roomRef, {
+                            leaderUid: currentUser.uid, status:'idle', mode:'work', sessions:1,
+                            timeLeft:1500, duration:1500, startTime:null, completedWorkCount:0,
+                            settings: {bgType:settings.bgType || 'color', bgImageUrl:settings.bgImageUrl || '',
+                                bgWork:settings.bgWork || '#0f172a', bgBreak:settings.bgBreak || '#064e3b',
+                                bgLong:settings.bgLong || '#1e3a8a', alarmUrl:settings.alarmUrl || null,
+                                infiniteMode:!!settings.infiniteMode}
+                        });
+                    });
+                }
+                const room = await getDoc(roomRef);
+                if (!room.exists()) throw new Error('ROOM_MISSING');
+                await setDoc(doc(db, 'rooms/' + code + '/participants', currentUser.uid), {
+                    name:userData.displayName, photo:userData.photoURL, joinedAt:serverTimestamp()
                 });
+                currentRoomId = code;
+                isLeader = room.data().leaderUid === currentUser.uid;
+                rememberRoom(); startSync(); message('', true);
+            } catch (error) {
+                console.error(error);
+                message(error.message === 'ROOM_EXISTS' ? 'その合言葉は使用中です。別の数字を選ぶか「部屋に入る」を選んでください。' :
+                    error.message === 'ROOM_MISSING' ? '部屋が見つかりません。合言葉を確認してください。' :
+                    '接続できませんでした。通信環境を確認してもう一度お試しください。', true);
+            } finally {
+                operationBusy = false;
+                ['btn-create','btn-join','action-btn'].forEach(id => document.getElementById(id).disabled = false);
+                if (latestRoomData) updateControls(latestRoomData);
             }
-
-            await setDoc(doc(db, `rooms/${code}/participants`, currentUser.uid), {
-                name: userData.displayName,
-                photo: userData.photoURL,
-                joinedAt: serverTimestamp()
-            });
-
-            startSync();
         };
 
         function startSync() {
+            roomUnsubscribers.forEach(unsubscribe => unsubscribe());
+            roomUnsubscribers = [];
+            lastCompletedWorkCount = null;
             document.getElementById('setup-view').style.display = 'none';
             document.getElementById('timer-view').style.display = 'flex';
-            document.getElementById('display-code').innerText = currentRoomId;
-            document.getElementById('leader-tag').innerText = isLeader ? "👑" : "";
-            document.getElementById('leader-controls').style.display = isLeader ? 'flex' : 'none';
-            document.getElementById('member-notice').style.display = isLeader ? 'none' : 'block';
-
-            onSnapshot(doc(db, "rooms", currentRoomId), (snap) => {
-                if(!snap.exists()) { alert("部屋が解散されました"); location.href = 'index.html'; return; }
-                const data = snap.data();
-                handleSessionSync(data);
+            document.getElementById('display-code').textContent = currentRoomId;
+            document.getElementById('leader-tag').textContent = isLeader ? '👑' : '';
+            document.getElementById('leave-btn').hidden = false;
+            document.getElementById('member-notice').textContent = isLeader ?
+                'あなたがリーダーです。操作は全員のタイマーに反映されます。' :
+                'リーダーが操作します。全員のタイマーは自動で同期されます。';
+            const syncError = error => { console.error(error); message('同期できません。通信環境を確認してください。'); };
+            roomUnsubscribers.push(onSnapshot(doc(db, 'rooms', currentRoomId), snap => {
+                if (!snap.exists()) {
+                    try { sessionStorage.removeItem(roomKey()); } catch {}
+                    alert('部屋が解散されました'); location.href = 'index.html'; return;
+                }
+                const data = snap.data({serverTimestamps:'estimate'});
+                latestRoomData = data;
+                isLeader = data.leaderUid === currentUser.uid;
+                handleSessionSync(data).catch(syncError);
                 renderUI(data);
-            });
-
-            onSnapshot(collection(db, `rooms/${currentRoomId}/participants`), (snap) => {
+            }, syncError));
+            roomUnsubscribers.push(onSnapshot(collection(db, 'rooms/' + currentRoomId + '/participants'), snap => {
                 const list = document.getElementById('participants-list');
-                list.innerHTML = "";
-                snap.forEach(doc => {
-                    const p = doc.data();
-                    const photo = p.photo || 'https://www.gstatic.com/images/branding/product/1x/avatar_circle_blue_512dp.png';
-                    list.innerHTML += `<div class="user-chip"><img src="${photo}" onerror="this.src='https://www.gstatic.com/images/branding/product/1x/avatar_circle_blue_512dp.png'">${p.name}</div>`;
+                list.replaceChildren();
+                document.getElementById('participant-count').textContent = snap.size;
+                snap.forEach(member => {
+                    const data = member.data();
+                    const item = document.createElement('div'); item.className = 'user-chip';
+                    const image = document.createElement('img'); image.src = safePhoto(data.photo); image.alt = '';
+                    image.onerror = () => { image.onerror = null; image.src = avatar; };
+                    const name = document.createElement('span');
+                    name.textContent = (data.name || 'ゲスト') + (member.id === currentUser.uid ? '（あなた）' : '');
+                    item.append(image, name); list.append(item);
                 });
-            });
+            }, syncError));
         }
 
         async function handleSessionSync(data) {
@@ -240,8 +457,9 @@
             }
             if (completedCount > lastCompletedWorkCount) {
                 const addCount = completedCount - lastCompletedWorkCount;
+                lastCompletedWorkCount = completedCount;
                 for (let i = 0; i < addCount; i++) {
-                    saveWorkRecord();
+                    await saveWorkRecord();
                 }
             }
             lastCompletedWorkCount = completedCount;
@@ -264,59 +482,48 @@
         }
 
         function renderUI(data) {
-            const s = data.settings;
-            
-            // 【修正】リーダーの背景設定を全員に反映
-            if (s.bgType === 'image') {
-                const bgImg = data.mode === 'work' ? s.bgWork : (data.mode === 'break' ? s.bgBreak : s.bgLong);
-                document.body.style.backgroundImage = `url(${bgImg})`;
-                document.body.style.backgroundColor = "transparent";
-            } else {
-                const bgColor = data.mode === 'work' ? s.bgWork : (data.mode === 'break' ? s.bgBreak : s.bgLong);
-                document.body.style.backgroundImage = "none";
-                document.body.style.backgroundColor = bgColor;
-            }
-            
-            // 【修正】リーダーのアラーム設定を全員に反映
-            if(s.alarmUrl && alarmAudio.src !== s.alarmUrl) {
-                alarmAudio.src = s.alarmUrl;
-                alarmAudio.load();
-            }
-
-            document.getElementById('status-label').innerText = data.mode.toUpperCase();
-            const dots = document.querySelectorAll('.dot');
-            dots.forEach((d, i) => d.className = i < data.sessions ? "dot active" : "dot");
-
-            const seekBar = document.getElementById('seek-bar');
-            seekBar.max = data.duration;
-            seekBar.disabled = !isLeader;
-
-            if(localTimerId) clearInterval(localTimerId);
-            
-            if(data.status === 'running') {
-                document.getElementById('start-btn').innerText = "一時停止";
-                localTimerId = setInterval(() => {
-                    const elapsed = Math.floor((Date.now() - data.startTime.toDate().getTime()) / 1000);
-                    const remain = Math.max(0, data.timeLeft - elapsed);
-                    updateTimerDisplay(remain, data.duration);
-                    
-                    if(isLeader && remain <= 0) {
-                        clearInterval(localTimerId);
-                        handleLeaderFinish(data);
-                    }
-                }, 500);
-            } else {
-                document.getElementById('start-btn').innerText = "開始";
-                updateTimerDisplay(data.timeLeft, data.duration);
-                document.getElementById('long-break-modal').style.display = 'none';
-                if(alarmAudio) alarmAudio.pause(); // 停止時は音を止める
+            const s = data.settings || {};
+            const color = data.mode === 'work' ? s.bgWork : data.mode === 'break' ? s.bgBreak : s.bgLong;
+            document.body.style.backgroundImage = s.bgType === 'image' && s.bgImageUrl ?
+                'url(' + JSON.stringify(s.bgImageUrl) + ')' : 'none';
+            document.body.style.backgroundColor = color || (data.mode === 'work' ? '#0f172a' : '#064e3b');
+            if (s.alarmUrl && alarmAudio.src !== s.alarmUrl) { alarmAudio.src = s.alarmUrl; alarmAudio.load(); }
+            document.getElementById('status-label').textContent = data.mode === 'work' ? 'FOCUS' : 'BREAK';
+            document.getElementById('group-mode-label').textContent = s.infiniteMode ? '無限ポモドーロモード：ON' : '25分作業 / 5分休憩';
+            document.querySelectorAll('.dot').forEach((dot, i) => dot.classList.toggle('active', i < data.sessions));
+            document.getElementById('seek-bar').max = data.duration;
+            document.getElementById('start-btn').textContent = data.status === 'running' ? 'PAUSE' : 'START';
+            document.getElementById('long-break-modal').style.display =
+                isLeader && data.mode === 'work' && data.sessions >= 4 && data.timeLeft === 0 && data.status !== 'running' ? 'flex' : 'none';
+            updateControls(data);
+            if (localTimerId !== null) clearInterval(localTimerId);
+            localTimerId = null;
+            updateGroupClock();
+            if (data.status === 'running') localTimerId = setInterval(updateGroupClock, 500);
+        }
+        function updateGroupClock() {
+            const data = latestRoomData;
+            if (!data) return;
+            const started = data.startTime && data.startTime.toDate().getTime();
+            const remain = data.status === 'running' && started != null ?
+                Math.max(0, data.timeLeft - Math.floor((Date.now() - started) / 1000)) : data.timeLeft;
+            updateTimerDisplay(remain, data.duration);
+            if (isLeader && data.status === 'running' && started != null && remain <= 0 && !finishPending) {
+                finishPending = true;
+                handleLeaderFinish(data).catch(error => {
+                    console.error(error); message('次のセッションに進めませんでした。再接続後に再試行します。');
+                }).finally(() => { finishPending = false; });
             }
         }
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updateGroupClock(); });
+        window.addEventListener('focus', updateGroupClock);
+        window.addEventListener('online', () => { message(''); updateGroupClock(); });
+        window.addEventListener('offline', () => message('オフラインです。接続が戻ると同期を再開します。'));
 
         function updateTimerDisplay(remain, total) {
             const m = Math.floor(remain / 60).toString().padStart(2, '0');
             const s = (remain % 60).toString().padStart(2, '0');
-            document.getElementById('timer-display').innerText = `${m}:${s}`;
+            document.getElementById('timer').innerText = `${m}:${s}`;
             document.getElementById('seek-bar').value = total - remain;
             document.title = `[${m}:${s}] みんなでポモ`;
         }
@@ -341,11 +548,18 @@
         }
 
         window.groupAction = async (type, val) => {
-            if(!isLeader) return;
+            if (!isLeader || operationBusy) return;
+            operationBusy = true;
+            if (latestRoomData) updateControls(latestRoomData);
+            try {
             const ref = doc(db, "rooms", currentRoomId);
             const snap = await getDoc(ref);
+            if (!snap.exists()) throw new Error('部屋がありません');
             const data = snap.data();
-            
+            if (data.status === 'running' && !data.startTime) return;
+            if (type === 'setSet' && data.status === 'running') return;
+            if (type === 'toggle' && data.mode === 'work' && data.sessions >= 4 && data.timeLeft === 0 && data.status !== 'running') return;
+
             if(type === 'toggle') {
                 if(data.status === 'running') {
                     const elapsed = Math.floor((Date.now() - data.startTime.toDate().getTime()) / 1000);
@@ -358,29 +572,48 @@
             } else if(type === 'longBreak') {
                 await updateDoc(ref, { mode: 'long-break', duration: val*60, timeLeft: val*60, status: 'running', startTime: serverTimestamp(), sessions: 1 });
             }
+            } catch (error) { console.error(error); message('操作を反映できませんでした。もう一度お試しください。'); }
+            finally { operationBusy = false; if (latestRoomData) updateControls(latestRoomData); }
         };
 
         window.handleSeek = async (val) => {
-            if(!isLeader) return;
-            const ref = doc(db, "rooms", currentRoomId);
-            const snap = await getDoc(ref);
-            const data = snap.data();
-            const newRemain = data.duration - parseInt(val);
-            if(data.status === 'running') await updateDoc(ref, { timeLeft: newRemain, startTime: serverTimestamp() });
-            else await updateDoc(ref, { timeLeft: newRemain });
+            if (!isLeader || operationBusy) return;
+            operationBusy = true;
+            if (latestRoomData) updateControls(latestRoomData);
+            try {
+                const roomRef = doc(db, 'rooms', currentRoomId);
+                const snap = await getDoc(roomRef);
+                if (!snap.exists()) return;
+                const data = snap.data();
+                const remain = Math.max(0, Math.min(data.duration, data.duration - Number(val)));
+                if (!Number.isFinite(remain)) return;
+                await updateDoc(roomRef, data.status === 'running' ?
+                    {timeLeft:remain, startTime:serverTimestamp()} : {timeLeft:remain});
+            } catch (error) { console.error(error); message('時間を変更できませんでした。'); }
+            finally { operationBusy = false; if (latestRoomData) updateControls(latestRoomData); }
         };
 
         window.leaveRoom = async () => {
-            if(currentRoomId && currentUser) {
-                await deleteDoc(doc(db, `rooms/${currentRoomId}/participants`, currentUser.uid));
-                if(isLeader) {
-                    if(confirm("あなたが退出すると部屋は解散されます。よろしいですか？")) {
-                        await deleteDoc(doc(db, "rooms", currentRoomId));
-                    }
+            if (operationBusy) return;
+            if (currentRoomId && currentUser) {
+                if (isLeader && !confirm('あなたが退出すると部屋は解散されます。よろしいですか？')) return;
+                operationBusy = true;
+                if (latestRoomData) updateControls(latestRoomData);
+                try {
+                    await runTransaction(db, async transaction => {
+                        transaction.delete(doc(db, 'rooms/' + currentRoomId + '/participants', currentUser.uid));
+                        if (isLeader) transaction.delete(doc(db, 'rooms', currentRoomId));
+                    });
+                    try { sessionStorage.removeItem(roomKey()); } catch {}
+                    roomUnsubscribers.forEach(unsubscribe => unsubscribe());
+                    if (localTimerId !== null) clearInterval(localTimerId);
+                } catch (error) {
+                    console.error(error); message('退出できませんでした。接続を確認してください。');
+                    operationBusy = false; if (latestRoomData) updateControls(latestRoomData); return;
                 }
             }
             location.href = 'index.html';
         };
-    </script>
+</script>
 </body>
 </html>
