@@ -12,10 +12,10 @@ self.addEventListener('notificationclick', (event) => {
     event.notification.close();
     event.waitUntil(
         clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-            if (clientList.length > 0) {
-                return clientList[0].focus();
-            }
-            return clients.openWindow('/');
+            const appClient = clientList.find(client => client.url.startsWith(self.registration.scope));
+            if (appClient) return appClient.focus();
+            return clients.openWindow(new URL('index.html', self.registration.scope).href);
         })
     );
 });
+
