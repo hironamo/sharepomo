@@ -206,7 +206,7 @@
             <hr style="border-top: 1px solid rgba(255,255,255,0.2); margin: 20px 0;">
             <div class="settings-group">
                 <label style="font-weight: bold; font-size: 1.1rem; color: var(--accent);">通知の設定</label>
-                <p style="font-size:0.8rem; opacity:0.7; margin-top:0;">画面を閉じている時やバックグラウンドでも時間終了の通知を受け取るために、設定を有効にしてください。</p>
+                <p style="font-size:0.8rem; opacity:0.7; margin-top:0;">通知を許可すると終了時にお知らせします。省電力・画面ロック・ブラウザ終了中は、通知が遅れたり届かない場合があります。</p>
                 <button onclick="requestNotificationPermission()" class="auth-btn" style="background:var(--accent); color:black; margin:0; width:100%;">🔔 通知の許可を有効にする / テスト</button>
             </div>
 
@@ -327,10 +327,12 @@
                 window.currentUser = user;
                 document.getElementById('main-nav').style.display = 'flex';
                 await loadUserSettings(); 
+                restoreTimer();
                 document.addEventListener('touchstart', unlockAudio, { once: true });
                 document.addEventListener('click', unlockAudio, { once: true });
                 switchView('main');
             } else {
+                resetTimer();
                 window.currentUser = null;
                 document.getElementById('main-nav').style.display = 'none';
                 switchView('login');
@@ -471,51 +473,77 @@
             document.title = `[${timeStr}] ${labelText}`;
         }
 
-        window.setSet = (n) => { if(!timerId){ sessions = n; updateUI(); } };
-
-        seekBar.oninput = function() {
-            timeLeft = duration - parseInt(this.value);
-            if (timerId) endTime = Date.now() + (timeLeft * 1000);
+        function timerKey() { return currentUser ? 'sharepomo.timer.v1.' + currentUser.uid : null; }
+        function persistTimer() {
+            const key = timerKey();
+            if (!key) return;
+            try { sessionStorage.setItem(key, JSON.stringify({duration, timeLeft, endTime, sessions, mode,
+                pendingLongBreak: document.getElementById('long-break-modal').style.display === 'flex'})); }
+            catch (e) { console.warn('タイマー状態を保存できませんでした', e); }
+        }
+        function stopTicking() {
+            if (timerId !== null) clearInterval(timerId);
+            timerId = null; startBtn.textContent = 'START'; startBtn.style.background = 'var(--text)';
+        }
+        function tick() {
+            if (endTime === null) return;
+            timeLeft = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
             updateUI();
+            if (timeLeft > 0) return;
+            endTime = null;
+            stopTicking();
+            handleEnd();
+            persistTimer();
+        }
+        function startTicking() {
+            stopTicking(); startBtn.textContent = 'PAUSE';
+            timerId = setInterval(tick, 500); tick();
+        }
+        function restoreTimer() {
+            let saved;
+            try { saved = JSON.parse(sessionStorage.getItem(timerKey())); } catch { return; }
+            if (!saved || !['work', 'break'].includes(saved.mode) ||
+                !Number.isInteger(saved.duration) || saved.duration <= 0 || saved.duration > 3600 ||
+                !Number.isInteger(saved.timeLeft) || saved.timeLeft < 0 || saved.timeLeft > saved.duration ||
+                !Number.isInteger(saved.sessions) || saved.sessions < 1 || saved.sessions > 4 ||
+                !(saved.endTime === null || (Number.isFinite(saved.endTime) && saved.endTime > 0))) return;
+            stopTicking();
+            ({duration, timeLeft, endTime, sessions, mode} = saved);
+            document.getElementById('long-break-modal').style.display = saved.pendingLongBreak ? 'flex' : 'none';
+            applyBgColor(); statusLabel.textContent = mode === 'work' ? 'FOCUS' : 'BREAK';
+            updateUI();
+            if (endTime !== null) startTicking();
+        }
+        window.setSet = n => { if (endTime === null) { sessions = n; updateUI(); persistTimer(); } };
+        seekBar.oninput = function() {
+            timeLeft = duration - parseInt(this.value, 10);
+            if (endTime !== null) endTime = Date.now() + timeLeft * 1000;
+            updateUI(); persistTimer(); tick();
         };
-
-        window.toggleTimer = async () => {
-            // ★iOS/Android対策：ユーザー操作のタイミングで通知権限をリクエスト（初回のみ）
-            if (window.Notification && Notification.permission === 'default') {
-                await Notification.requestPermission();
-            }
-
-            if (timerId) {
-                clearInterval(timerId); timerId = null;
-                startBtn.textContent = "START"; startBtn.style.background = "var(--text)"; startBtn.style.color = "#000";
+        window.toggleTimer = () => {
+            if (document.getElementById('long-break-modal').style.display === 'flex') return;
+            if (endTime !== null) {
+                tick();
+                if (endTime === null) return;
+                endTime = null; stopTicking();
             } else {
-                endTime = Date.now() + (timeLeft * 1000);
+                endTime = Date.now() + timeLeft * 1000;
                 statusLabel.textContent = mode.toUpperCase();
-                startBtn.textContent = "PAUSE"; startBtn.style.background = "white"; startBtn.style.color = "#000";
-                
-                timerId = setInterval(() => {
-                    timeLeft = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
-                    updateUI();
-                    if(timeLeft <= 0) { 
-                        clearInterval(timerId); timerId = null; 
-                        startBtn.textContent = "START"; startBtn.style.background = "var(--text)";
-                        handleEnd(); 
-                    }
-                }, 500);
+                startTicking();
             }
+            persistTimer();
         };
-
-        document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible" && timerId && endTime) {
-                timeLeft = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
-                updateUI();
-                if(timeLeft <= 0) { clearInterval(timerId); timerId=null; handleEnd(); }
-            }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') tick();
+            persistTimer();
         });
-
+        window.addEventListener('focus', tick);
+        window.addEventListener('pageshow', tick);
+        window.addEventListener('pagehide', persistTimer);
         window.resetTimer = () => {
-            if(timerId) clearInterval(timerId); timerId = null;
-            timeLeft = duration; updateUI(); startBtn.textContent = "START"; startBtn.style.background = "var(--text)";
+            stopTicking(); endTime = null; timeLeft = duration;
+            document.getElementById('long-break-modal').style.display = 'none';
+            updateUI(); persistTimer();
         };
 
         async function handleEnd() {
@@ -529,7 +557,7 @@
                 } else if (sessions >= 4) { document.getElementById('long-break-modal').style.display = 'flex'; } else { initBreak(5); }
             } else { initWork(); }
 
-            try { if(currentAudio && window.userData.alarmUrl) { currentAudio.currentTime = 0; currentAudio.play(); } else fallbackBeep(); } catch(e) { console.warn("Audio blocked"); }
+            try { if(currentAudio && window.userData.alarmUrl) { currentAudio.currentTime = 0; currentAudio.play().catch(() => console.warn('アラームを再生できませんでした')); } else fallbackBeep(); } catch(e) { console.warn("Audio blocked"); }
 
             // ★修正ポイント：バックグラウンドでも通知が届くよう、Service Workerの通知エンジンを利用
             if (window.Notification && Notification.permission === 'granted') {
@@ -548,7 +576,7 @@
                 } else {
                     try {
                         const noti = new Notification(title, { body: body });
-                        noti.onclick = function() { window.focus(); this.close(); if (document.getElementById('long-break-modal').style.display !== 'flex') toggleTimer(); };
+                        noti.onclick = function() { window.focus(); this.close(); };
                     } catch(e) {}
                 }
             }
@@ -579,26 +607,14 @@
             statusLabel.textContent = "BREAK"; updateUI(); 
         }
 
-        window.setLongBreak = (m) => { document.getElementById('long-break-modal').style.display='none'; sessions = 4; initBreak(m); }
+        window.setLongBreak = (m) => { document.getElementById('long-break-modal').style.display='none'; sessions = 4; initBreak(m); persistTimer(); }
 
 
         function startInfiniteWorkSession() {
-            endTime = Date.now() + (timeLeft * 1000);
+            endTime = Date.now() + timeLeft * 1000;
             statusLabel.textContent = mode.toUpperCase();
-            startBtn.textContent = "PAUSE";
-            startBtn.style.background = "white";
-            startBtn.style.color = "#000";
-            timerId = setInterval(() => {
-                timeLeft = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
-                updateUI();
-                if (timeLeft <= 0) {
-                    clearInterval(timerId);
-                    timerId = null;
-                    startBtn.textContent = "START";
-                    startBtn.style.background = "var(--text)";
-                    handleEnd();
-                }
-            }, 500);
+            startTicking();
+            persistTimer();
         }
 
         function fallbackBeep() {
@@ -627,15 +643,21 @@
                 querySnapshot.forEach((doc) => { const data = doc.data(); counts[data.uid] = (counts[data.uid] || 0) + 1; usersInfo[data.uid] = { name: data.displayName, icon: data.photoURL }; });
                 const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]);
                 if(sorted.length === 0) { listEl.innerHTML = `<div style='font-size:0.8rem; opacity:0.5; text-align:center; margin-top:20px;'>記録なし</div>`; return; }
-                listEl.innerHTML = sorted.map(([uid, count]) => `
-                    <div class="ranking-item">
-                        <div class="ranking-name">
-                            <img src="${usersInfo[uid].icon}" class="ranking-icon">
-                            <span>${usersInfo[uid].name}</span>
-                        </div>
-                        <span style="color:var(--accent); font-weight:bold;">${count} ポモ</span>
-                    </div>
-                `).join('');
+                listEl.replaceChildren();
+                for (const [uid, count] of sorted) {
+                    const item = document.createElement('div'); item.className = 'ranking-item';
+                    const name = document.createElement('div'); name.className = 'ranking-name';
+                    const image = document.createElement('img'); image.className = 'ranking-icon';
+                    try { const url = new URL(usersInfo[uid].icon, location.href);
+                        if (url.protocol === 'https:') image.src = url.href;
+                    } catch {}
+                    const label = document.createElement('span');
+                    label.textContent = usersInfo[uid].name || 'Unknown';
+                    const total = document.createElement('span');
+                    total.style.cssText = 'color:var(--accent);font-weight:bold';
+                    total.textContent = count + ' ポモ';
+                    name.append(image, label); item.append(name, total); listEl.append(item);
+                }
             } catch (error) { console.error(error); listEl.innerHTML = `<div style='font-size:0.8rem; color:red;'>インデックス作成が必要です(F12コンソール参照)</div>`; }
         }
 
